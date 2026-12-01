@@ -14,7 +14,7 @@ export function openSheet({ title, anon, meta, note, examples }) {
     dlg.addEventListener("click", (e) => e.target === dlg && dlg.close());
   }
   const items = examples.map((x) => {
-    const h = heatImage(x.src, { alt: x.p, eager: true, reveal: true });
+    const h = heatImage(x.src, { alt: x.p, eager: true });
     h.set(x.map ? b64bytes(x.map) : null);
     return { h, x };
   });

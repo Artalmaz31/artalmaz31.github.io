@@ -8,30 +8,57 @@ const SIGMA = ["1", "0.75", "0.5", "0.25"];
 const STATS = () => getJSON("static/data/temporal.json");
 const pc = (v) => (v * 100).toFixed(1) + "%";
 
-/** One target at the four steps: the model's prediction of the image, the split of this graph's attribution between the
- *  streams, and the mean split over the 20 targets. */
-export async function mountTemporalSteps(root, T, { onOpen }) {
-  const f = (await STATS())[0];
-  root.classList.add("plate");
-  const bar = (img, cls, labels) => {
-    const t = 1 - img;
-    return el("div.sharebar" + cls, { role: "img", "aria-label": `${pc(t)} of the attribution from the text stream, ${pc(img)} from the image stream` },
-      el("span.t", { style: { flexGrow: t } }, labels && t > 0.3 ? `text ${pc(t)}` : ""),
-      el("span.i", { style: { flexGrow: img } }, labels && img > 0.3 ? `image ${pc(img)}` : ""));
+/** The 20 targets at the four steps: one thin line per target, their mean thick, for the share of attribution from the
+ *  text stream and for the fraction of edges that cross between the streams. Pointing at a line names its target in both
+ *  charts, a click opens its graphs. */
+export async function mountTemporalSteps(root, { onOpen }) {
+  const R = await getJSON("static/data/temporal_targets.json");
+  const mean = (key) => [0, 1, 2, 3].map((k) => R.reduce((a, r) => a + r[key][k], 0) / R.length);
+  const lines = new Map(R.map((r) => [r.id, []]));
+  const readout = el("p.note.t20-read");
+  const idle = "Point at a line to see its target, click it to open its four graphs.";
+  readout.textContent = idle;
+  const name = (r) => `${r.target.name ? r.target.name : "feature " + r.target.feature}, ${r.target.stream === "img" ? "image" : "text"} stream, layer ${r.target.layer}`;
+  const show = (r) => {
+    lines.forEach((ps, id) => ps.forEach((p) => p.classList.toggle("on", r && id === r.id)));
+    if (!r) return (readout.textContent = idle);
+    readout.replaceChildren(el("b", name(r)), " on ", el("q.prompt", r.prompt), `: text-stream share ${pc(r.text[0])} at step 0, ${pc(r.text[3])} at step 3, crossing edges ${pc(r.cross[0])} and ${pc(r.cross[3])}.`);
   };
+  const chart = (key, top, ticks, color, what) => {
+    const W = 400, H = 236, L = 38, Rm = 74, T = 10, B = 24;
+    const x = (k) => L + (k / 3) * (W - L - Rm), y = (v) => T + (1 - v / top) * (H - T - B);
+    const m = mean(key);
+    const g = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart t20", role: "img",
+      "aria-label": `${what} for the 20 targets at steps 0 to 3. Mean: ${m.map(pc).join(", ")}.` });
+    for (const v of ticks) g.append(svg("line", { x1: L, x2: W - Rm, y1: y(v), y2: y(v), class: "tick" }), svg("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, `${Math.round(v * 100)}%`));
+    [0, 1, 2, 3].forEach((k) => g.append(svg("text", { x: x(k), y: H - 5, "text-anchor": "middle" }, `step ${k}`)));
+    const pts = (vals) => vals.map((v, k) => `${x(k).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+    const thin = svg("g", { class: "t20-lines" });
+    for (const r of R) {
+      const vis = svg("polyline", { points: pts(r[key]), class: "t20-line" });
+      const hit = svg("polyline", { points: pts(r[key]), class: "t20-hit" }, svg("title", {}, `${name(r)}, “${r.prompt}”`));
+      hit.addEventListener("mouseenter", () => show(r));
+      hit.addEventListener("mouseleave", () => show(null));
+      hit.addEventListener("click", () => onOpen(r.graph));
+      lines.get(r.id).push(vis);
+      thin.append(vis, hit);
+    }
+    g.append(thin, svg("polyline", { points: pts(m), class: "t20-mean", stroke: color }));
+    m.forEach((v, k) => g.append(svg("circle", { cx: x(k), cy: y(v), r: 3.6, fill: color, stroke: "#fff", "stroke-width": 1.2, class: "t20-dot" }, svg("title", {}, `mean of the 20 targets at step ${k}: ${pc(v)}`))));
+    g.append(svg("text", { x: W - Rm + 9, y: y(m[3]) + 4, class: "lab-strong" }, `mean ${pc(m[3])}`),
+      svg("text", { x: x(0) + 8, y: y(m[0]) - 8, class: "lab-strong" }, pc(m[0])));
+    return g;
+  };
+  const key = el("ul.legend",
+    el("li", svg("svg", { class: "sw-line", viewBox: "0 0 26 10", "aria-hidden": "true" }, svg("line", { x1: 1, x2: 25, y1: 5, y2: 5, stroke: "#b9c0cb", "stroke-width": 1.3 })), "one target"),
+    el("li", svg("svg", { class: "sw-line", viewBox: "0 0 26 10", "aria-hidden": "true" }, svg("line", { x1: 1, x2: 25, y1: 5, y2: 5, stroke: "var(--ink-2)", "stroke-width": 2.6 })), "mean of the 20"));
+  root.classList.add("plate");
   root.replaceChildren(el("div.card",
-    el("p.kicker", "One target at the four steps", el("span", el("i.featname", "cat"), ", image stream, layer 12, on"), el("q", T.prompt)),
-    el("div.tsteps", T.series.map((s, k) => el("figure.tstep",
-      el("img", { src: s.preview, alt: `The model's prediction of the clean image at step ${k}`, loading: "lazy", width: 256, height: 256 }),
-      el("p.when", `step ${k}`, el("span", `, σ = ${SIGMA[k]}`)),
-      bar(s.img_share, "", true),
-      el("p.sharecap", "this graph"),
-      bar(f.img[k], ".mean", false),
-      el("p.sharecap", `mean of the 20 targets: ${pc(1 - f.img[k])} text, ${pc(f.img[k])} image. ${pc(f.cross[k])} of edges cross between the streams.`)))),
-    el("ul.legend", el("li", el("span.sw", { style: { background: "var(--txt)" } }), "attribution from text-stream sources"),
-      el("li", el("span.sw", { style: { background: "var(--img)" } }), "from image-stream sources")),
-    el("p.note", "The images are the model's prediction of the clean image at each step. ",
-      el("button.linkish", { type: "button", onclick: () => onOpen({ graph: T.series[0].graph, pins: T.pins, label: "cat supernode" }) }, "Open the four graphs in the explorer"), ".")));
+    el("p.kicker", "Twenty targets at the four steps", el("span", "FLUX.1 [schnell], an image-stream feature each, 80 graphs")),
+    el("div.twocharts",
+      el("div", el("h5", "Attribution from the text stream"), chart("text", 1, [0, 0.25, 0.5, 0.75, 1], "var(--txt)", "Share of attribution from the text stream")),
+      el("div", el("h5", "Edges that cross between the streams"), chart("cross", 0.32, [0, 0.1, 0.2, 0.3], "var(--ink-2)", "Fraction of edges that cross between the streams"))),
+    key, readout));
 }
 
 /** Median pruned-graph edges by source layer over the five layer-12 targets, one panel per step: text sources to the left,

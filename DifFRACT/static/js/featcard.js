@@ -66,7 +66,7 @@ function imageExamples(list, sheet, hi) {
     el("p.fc-note", el("button.linkish", { type: "button", onclick: enlarge }, "Enlarge the examples"))];
 }
 
-export async function cardBody(key, step, given) {
+export async function cardBody(key, step, given, extra = null) {
   const { layer, stream, f } = parseKey(key);
   const name = given || (await labelOf(key, step));
   const head = el(
@@ -74,7 +74,7 @@ export async function cardBody(key, step, given) {
     name ? el("h4", el("i.featname", name)) : el("h4.fc-anon", `feature ${f}`),
     el("p.fc-meta", `${streamName(stream)}, layer ${layer}`, name ? `, feature ${f}` : ""),
   );
-  const out = el("div.fc-body", head, el("p.state", "Loading its examples…"));
+  const out = el("div.fc-body", head, extra, el("p.state", "Loading its examples…"));
   Promise.all([getJSON(featUrl(key)), stream === "img" ? hires() : null])
     .then(([d, hi]) => {
       const st = d.by[String(step)] ? String(step) : Object.keys(d.by)[0];
@@ -83,9 +83,9 @@ export async function cardBody(key, step, given) {
       const ex = stream === "txt" ? [el("ul.ex-list", list.map(textExample))]
         : imageExamples(list, { title: name || `feature ${f}`, anon: !name, meta: `${streamName(stream)}, layer ${layer}, feature ${f}. Strongest in the corpus at step ${st}` }, hi);
       const note = d.notes && d.notes[st] ? el("p.fc-note", d.notes[st]) : null;
-      put(out, head, title, ex, note);
+      put(out, head, extra, title, ex, note);
     })
-    .catch((err) => out.replaceChildren(head, /: 404$/.test(err && err.message)
+    .catch((err) => put(out, head, extra, /: 404$/.test(err && err.message)
       ? el("p.fc-note", "The page's corpus runs recorded no examples of this feature.")
       : el("p.state.state-error", "Its examples could not be loaded.")));
   return out;
@@ -136,7 +136,10 @@ async function show(a, spec, pin) {
   const pane = el("div.fc-pane");
   const select = async (k) => {
     [...tabs.children].forEach((t, j) => t.setAttribute("aria-selected", j === k ? "true" : "false"));
-    pane.replaceChildren(await cardBody(keys[k], spec.step ?? 0, keys.length === 1 ? spec.name : null));
+    // in a group of a diagram: where this feature fires on the graph's prompt, the reason it is in the group
+    const toks = spec.prompt && spec.prompt.toks[keys[k]];
+    const where = toks ? el("div.fc-where", el("p.fc-sub", "On the prompt of this graph"), tokenLine(spec.prompt.tokens, toks)) : null;
+    pane.replaceChildren(await cardBody(keys[k], spec.step ?? 0, keys.length === 1 ? spec.name : null, where));
     requestAnimationFrame(() => place(a));
   };
   if (keys.length > 1) {

@@ -95,11 +95,16 @@ function diagram(scene0, hooks, narrow) {
     const sign = e.w >= 0 ? "pos" : "neg";
     const width = 1.6 + 3.2 * Math.sqrt(Math.min(1, e.share * 4));
     const { d, head, label } = edgePath(a, b, slotOut.get(e), slotIn.get(e), isCross(e), width);
+    // an amplified source draws its arrow wider: the same path with a wider line and a larger head
+    const wide = Math.min(9, width * 2), big = edgePath(a, b, slotOut.get(e), slotIn.get(e), isCross(e), wide);
     const tip = `${signed(e.w)}: summed attribution of ${a.label} into ${b.label}` + (b.target ? ` (preactivation ${b.pre})` : "");
+    const digits = Math.abs(e.w) >= 10 ? 1 : 2;
     gEdges.append(
-      svg("path", { d, class: `edge ${sign}`, "stroke-width": width.toFixed(2), "data-from": e.from, "data-to": e.to }, svg("title", {}, tip)),
-      svg("path", { d: head, class: `edge-head ${sign}`, "data-from": e.from, "data-to": e.to }),
-      svg("text", { x: label[0], y: label[1] + 4, class: `edge-w ${sign}`, "text-anchor": "middle" }, signed(e.w, Math.abs(e.w) >= 10 ? 1 : 2), svg("title", {}, tip)),
+      svg("path", { d, class: `edge ${sign}`, "stroke-width": width.toFixed(2), "data-from": e.from, "data-to": e.to, "data-sign": sign,
+        "data-w0": width.toFixed(2), "data-w1": wide.toFixed(2), "data-d0": d, "data-d1": big.d }, svg("title", {}, tip)),
+      svg("path", { d: head, class: `edge-head ${sign}`, "data-from": e.from, "data-to": e.to, "data-sign": sign, "data-d0": head, "data-d1": big.head }),
+      svg("text", { x: label[0], y: label[1] + 4, class: `edge-w ${sign}`, "text-anchor": "middle", "data-from": e.from, "data-sign": sign,
+        "data-t0": signed(e.w, digits), "data-t1": signed(-e.w, digits) }, signed(e.w, digits), svg("title", {}, tip)),
     );
   }
   root.append(gEdges);
@@ -132,20 +137,29 @@ function diagram(scene0, hooks, narrow) {
     g.addEventListener("blur", () => hooks.hover(null));
     g.addEventListener("keydown", (ev) => (ev.key === "Enter" || ev.key === " ") && (ev.preventDefault(), g.dispatchEvent(new MouseEvent("click"))));
     if (b.n) {
-      attachCard(g, { keys: b.keys, step: scene.step, title: b.label, count: b.n, name: b.n === 1 ? b.label : null, note: b.note }, { hover: false });
+      attachCard(g, { keys: b.keys, step: scene.step, title: b.label, count: b.n, name: b.n === 1 ? b.label : null, note: b.note,
+        prompt: b.ptoks ? { tokens: scene.ptokens, toks: b.ptoks } : null }, { hover: false });
     }
     root.append(g);
   }
   const setMarks = (marks = {}) => {
     for (const [id, n] of Object.entries(nodes)) {
       const m = marks[id], part = n.part && marks[id + ".pick"];
-      n.g.classList.toggle("off", m === "off" || m === "inv");
+      n.g.classList.toggle("off", m === "off");
+      n.g.classList.toggle("inv", m === "inv");
       n.g.classList.toggle("up", m === "up");
       if (n.mark) n.mark.textContent = m ? MARK[m] : part ? `${n.part} of its features ${MARK[part]}` : "";
     }
-    root.querySelectorAll(".edge, .edge-head").forEach((p) => {
-      const cut = ["off", "inv"].includes(marks[p.dataset.from]);
-      p.classList.toggle("cut", cut);
+    // a suppressed source fades its arrows, an amplified one widens them, an inverted one widens them and turns their sign
+    root.querySelectorAll(".edge, .edge-head, .edge-w").forEach((p) => {
+      const m = marks[p.dataset.from], s0 = p.dataset.sign, s = m === "inv" ? (s0 === "pos" ? "neg" : "pos") : s0;
+      p.classList.toggle("cut", m === "off");
+      p.classList.toggle("pos", s === "pos");
+      p.classList.toggle("neg", s === "neg");
+      const wide = m === "up" || m === "inv";
+      if (p.dataset.d1) p.setAttribute("d", wide ? p.dataset.d1 : p.dataset.d0);
+      if (p.dataset.w1) p.setAttribute("stroke-width", wide ? p.dataset.w1 : p.dataset.w0);
+      if (p.dataset.t1) p.firstChild.nodeValue = m === "inv" ? p.dataset.t1 : p.dataset.t0;
     });
   };
   return { node: root, setMarks };
@@ -185,8 +199,8 @@ const share = (k, n) => (Math.abs(((1000 * k) / n) % 1 - 0.5) < 1e-9 ? ((100 * k
 /**
  * The color of a blind label, in a bar of all generations and under an image. A label has one role in its experiment
  * (`roles`, from the data) and a role has one color on the whole page: deep blue the outcome the graph predicts, lighter
- * blues further outcomes the test counts, gray the image as it was, lighter grays the rest, red a sign that stayed red,
- * hatched an object destroyed. A label without a role is blue if a condition counts it, light gray otherwise.
+ * blues further outcomes the test counts, gray the image as it was (in the color prior a sign that stayed red), lighter
+ * grays the rest, hatched an object destroyed. A label without a role is blue if a condition counts it, light gray otherwise.
  */
 const ROLE = { pred: "var(--lab-pred)", pred2: "var(--lab-pred2)", pred3: "var(--lab-pred3)", orig: "var(--lab-orig)", other: "var(--lab-other)",
   other2: "var(--lab-other2)", red: "var(--neg)", lost: "var(--lab-lost)", unclear: "var(--lab-unclear)" };
@@ -240,7 +254,6 @@ function outcome(c, scene, shade, first) {
   if (c.dist && c.mean == null) out.append(...distBar(c, shade));
   if (c.lead && c.lead.note) out.append(el("p.t-note", el("b", "The paper's figure. "), c.lead.note));
   if (c.note) out.append(el("p.t-note", c.note));
-  if (!out.childNodes.length && first && scene.measure) out.append(el("p.t-base", "the baseline of every labeled pair"));
   return out;
 }
 
@@ -322,7 +335,7 @@ export function mountRows(root, spec) {
   root.replaceChildren(el("div.card.ex-test",
     el("div.ttable" + (spec.conditions.some((c) => c.dist || c.k || c.lead) ? "" : ".plain"), { style: { "--n": spec.conditions[0].cells.length } },
       testRows(spec, { title: el("p.kicker", "The test", el("span", "on"), el("q", spec.prompt)) })),
-    el("p.protocol", spec.protocol || "")));
+    spec.protocol ? el("p.protocol", spec.protocol) : null));
 }
 
 /** `only`: the indices of the scenes this figure shows (a case with two experiments is two figures). */
@@ -426,7 +439,7 @@ export function mountExhibit(root, ex, { onOpen, only } = {}) {
         body.push(el("div.ttable" + (plain ? ".plain" : n <= 3 ? ".seeds3" : ""), { style: { "--n": n } }, testRows(scene, { onRow, onPin, title })));
       }
       if (scene.cells_title) body.push(el("p.note", scene.cells_title + "."));
-      body.push(el("p.protocol", scene.protocol || ""));
+      if (scene.protocol) body.push(el("p.protocol", scene.protocol));
     });
     const ownKicker = tested.length > 1 || tested[0].variants;
     put(test, ownKicker ? el("p.kicker", "The test") : null, body);

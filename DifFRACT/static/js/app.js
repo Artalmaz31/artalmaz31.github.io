@@ -2,7 +2,7 @@
 
 import { $, $$, el, getJSON, lazy } from "./util.js";
 import { wireChips } from "./featcard.js";
-import { mountHero } from "./hero.js";
+import { mountHeroGraph } from "./herograph.js";
 import { mountExhibit, mountRows } from "./exhibit.js";
 import { mountTemporalSteps, mountTemporalLayers, mountTemporalTest, mountTemporalBackbones, mountBudget } from "./panels.js";
 
@@ -35,9 +35,11 @@ const sceneSpec = (scene) => ({
 document.documentElement.dataset.app = "on"; // the page checks this to tell a script that failed to load
 wireChips();
 
-const hero = $("#hero-fig");
+const hero = $("#hero-graph");
 if (hero) {
-  EX.then((E) => mountHero(hero, E.hero)).catch(() => hero.replaceChildren(el("p.state.state-error", "The opening figure could not be loaded. Reload the page to try again.")));
+  getJSON("static/data/hero_graph.json")
+    .then((d) => mountHeroGraph(hero, d, { onOpen: (graph) => openGraph({ graph }) }))
+    .catch(() => hero.replaceChildren(el("p.state.state-error", "The graph could not be loaded. Reload the page to try again.")));
 }
 
 $$("[data-exhibit]").forEach((node) =>
@@ -52,7 +54,7 @@ $$("[data-rows]").forEach((node) => lazy(node, async (n) => mountRows(n, (await 
 
 // the two phases of denoising: four small figures, each next to its paragraph
 const TEMPO = {
-  "#fig-tempo-steps": async (n) => mountTemporalSteps(n, (await EX).temporal, { onOpen: (s) => openGraph({ graph: s.graph, groups: [{ label: s.label, keys: s.pins }] }) }),
+  "#fig-tempo-steps": (n) => mountTemporalSteps(n, { onOpen: (graph) => openGraph({ graph }) }),
   "#fig-tempo-layers": async (n) => mountTemporalLayers(n, (await EX).temporal),
   "#fig-tempo-test": async (n) => mountTemporalTest(n, (await EX).temporal),
   "#fig-tempo-backbones": (n) => mountTemporalBackbones(n),
@@ -155,9 +157,11 @@ if (location.hash && !location.hash.startsWith("#fold-")) {
   if (t) goTo(t, false);
 }
 
-// the section in view, in the top bar
+// the section in view, in the top bar and in the contents at the left (the case study in view as well)
 const links = new Map($$(".topnav a").map((a) => [a.getAttribute("href").slice(1), a]));
 const spied = [...links.keys()].map((id) => document.getElementById(id)).filter(Boolean);
+const tocLinks = $$(".toc a:not(.toc-title)");
+const tocSpied = tocLinks.map((a) => document.getElementById(a.getAttribute("href").slice(1))).filter((n) => n && n.id !== "top");
 let spyQueued = false;
 const spy = () => {
   spyQueued = false;
@@ -166,20 +170,21 @@ const spy = () => {
   let cur = null;
   for (const s of spied) if (s.getBoundingClientRect().top <= line) cur = s.id;
   links.forEach((a, id) => a.setAttribute("aria-current", id === cur ? "true" : "false"));
+  // in the contents: the section and, inside the case studies, the case
+  const on = new Set();
+  let sec = "top", sub = null;
+  for (const s of tocSpied) {
+    if (s.getBoundingClientRect().top > line) continue;
+    if (s.tagName === "ARTICLE") sub = s.id;
+    else { sec = s.id; sub = null; }
+  }
+  on.add(sec);
+  if (sub) on.add(sub);
+  tocLinks.forEach((a) => a.setAttribute("aria-current", on.has(a.getAttribute("href").slice(1)) ? "true" : "false"));
 };
 addEventListener("scroll", () => { if (!spyQueued) { spyQueued = true; requestAnimationFrame(spy); } }, { passive: true });
 addEventListener("resize", spy);
 spy();
-
-// clips play only while they are on screen; with reduced motion they wait for the reader to press play
-const clips = $$("video[data-autoplay]");
-if (clips.length) {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) clips.forEach((v) => (v.controls = true));
-  else {
-    const io = new IntersectionObserver((es) => es.forEach((e) => (e.isIntersecting ? e.target.play().catch(() => (e.target.controls = true)) : e.target.pause())), { threshold: 0.35 });
-    clips.forEach((v) => io.observe(v));
-  }
-}
 
 // copy the citation
 $$("[data-copy]").forEach((b) => b.addEventListener("click", async () => {

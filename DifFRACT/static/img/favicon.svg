@@ -1,12 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-  <defs>
-    <clipPath id="a"><circle cx="16" cy="24" r="14"/></clipPath>
-    <clipPath id="b"><circle cx="32" cy="24" r="14"/></clipPath>
-  </defs>
-  <circle cx="16" cy="24" r="14" fill="#de7a1c"/>
-  <circle cx="32" cy="24" r="14" fill="#2d6cdf"/>
-  <g clip-path="url(#a)"><g clip-path="url(#b)">
-    <rect x="0" y="8" width="48" height="32" fill="#2d6cdf"/>
-    <rect x="0" y="8" width="48" height="2" fill="#de7a1c"/><rect x="0" y="12" width="48" height="2" fill="#de7a1c"/><rect x="0" y="16" width="48" height="2" fill="#de7a1c"/><rect x="0" y="20" width="48" height="2" fill="#de7a1c"/><rect x="0" y="24" width="48" height="2" fill="#de7a1c"/><rect x="0" y="28" width="48" height="2" fill="#de7a1c"/><rect x="0" y="32" width="48" height="2" fill="#de7a1c"/><rect x="0" y="36" width="48" height="2" fill="#de7a1c"/>
-  </g></g>
+  <!-- a prism (DifFRACT, diffraction): one beam in, the two streams out. The beams end on the faces, under the outline. -->
+  <rect x="1" y="1" width="46" height="46" rx="11" fill="#171a21"/>
+  <g stroke-width="3.6" stroke-linecap="round">
+    <path d="M4.5 24.8 L12.4 23.2" stroke="#fff"/>
+    <path d="M24.4 20.9 L42.5 15.2" stroke="#de7a1c"/>
+    <path d="M26.8 25.5 L42.5 31.6" stroke="#2d6cdf"/>
+  </g>
+  <path d="M19 10.5 L31 33.5 L7 33.5 Z" fill="#171a21" stroke="#fff" stroke-width="3.4" stroke-linejoin="round"/>
 </svg>
