@@ -355,9 +355,7 @@ export function mountExhibit(root, ex, { onOpen, only } = {}) {
     if (!status) return;
     status.classList.toggle("on", !!a);
     const kept = a && pinned && a.row === pinned.row;
-    const unseen = a && a.c.id !== "base" && !Object.keys(a.c.mark || {}).length;
     put(status, "On the graph: ", a ? [el("b", a.c.label), a.c.sub ? el("span.t-alpha", a.c.sub) : null] : "the model as it is",
-      unseen ? el("span.ex-unseen", "its features are not in this graph") : null,
       kept ? el("button.ex-unpin", { type: "button", title: "Back to the model as it is", "aria-label": "Back to the model as it is", onclick: () => pin(null) }, "×") : null);
   }
   function pin(p) {

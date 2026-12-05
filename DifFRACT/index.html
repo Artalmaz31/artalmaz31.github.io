@@ -26,6 +26,7 @@
     <li><a href="#top">Overview</a></li>
     <li><a href="#transcoders">Transcoders</a></li>
     <li><a href="#method">Attribution graphs</a></li>
+    <li><a href="#explore">Explore the graphs</a></li>
     <li><a href="#cases">Case studies</a>
       <ol>
         <li><a href="#phases">Two phases of denoising</a></li>
@@ -41,8 +42,6 @@
         <li><a href="#failures">Where the prompt does not reach the image</a></li>
       </ol>
     </li>
-    <li><a href="#explore">Explore the graphs</a></li>
-    <li><a href="#evidence">How far to trust a graph</a></li>
     <li><a href="#cite">Citation</a></li>
   </ol>
 </nav>
@@ -54,9 +53,8 @@
     <nav class="topnav" aria-label="Sections">
       <a href="#transcoders">Transcoders</a>
       <a href="#method">Graphs</a>
-      <a href="#cases">Case studies</a>
       <a href="#explore">Explore</a>
-      <a href="#evidence">Evidence</a>
+      <a href="#cases">Case studies</a>
     </nav>
   </div>
 </header>
@@ -78,13 +76,13 @@
       <div class="actions">
         <a class="btn" href="https://arxiv.org/pdf/2606.15796">Paper</a>
         <a class="btn" href="https://github.com/Artalmaz31/DifFRACT">Code</a>
-        <a class="btn" href="https://huggingface.co/Artalmaz31/DifFRACT" title="The 32 transcoders on Hugging Face">Weights</a>
+        <a class="btn" href="https://huggingface.co/Artalmaz31/DifFRACT">HF</a>
         <a class="btn" href="https://colab.research.google.com/github/Artalmaz31/DifFRACT/blob/main/walkthrough.ipynb">Colab</a>
       </div>
     </div>
     <figure class="herograph" id="hero-graph"><p class="state">Loading the graph…</p></figure>
     <div class="prose hero-text">
-      <p>DifFRACT brings circuit tracing, developed for language models<sup><a href="#ref-ameisen">1</a>, <a href="#ref-dunefsky">2</a></sup>, to multimodal diffusion transformers. We replace the MLPs in the double-stream blocks of FLUX.1 [schnell]<sup><a href="#ref-flux">3</a></sup> with timestep-conditioned transcoders and freeze the rest of the computation on a given prompt and denoising step. The preactivation of any feature then splits exactly into contributions of earlier features, and these contributions form an attribution graph: which features of the prompt and of the forming image build that feature. Above, the graph of a feature that fires on reflections, at each of the four steps of generation. A graph suggests a mechanism, and an intervention during generation tests it. We study eleven such mechanisms, from color priors to counting.</p>
+      <p>DifFRACT brings circuit tracing, developed for language models<sup><a href="#ref-ameisen">1</a>, <a href="#ref-dunefsky">2</a></sup>, to multimodal diffusion transformers. We replace the MLPs in the double-stream blocks of FLUX.1 [schnell]<sup><a href="#ref-flux">3</a></sup> with timestep-conditioned transcoders and freeze the rest of the computation for a given prompt and denoising step. The preactivation of any feature then decomposes exactly into contributions from earlier features, forming an attribution graph that shows which features of the prompt and the emerging image drive it. Above is the graph of a feature that fires on reflections at each of the four generation steps. A graph suggests a mechanism, and an intervention during generation tests it. We study eleven such mechanisms, from color priors to counting.</p>
     </div>
   </div>
 </div>
@@ -93,8 +91,7 @@
   <div class="wrap">
     <div class="prose">
       <h2>Transcoders</h2>
-      <p>FLUX.1 [schnell] has 19 double-stream blocks, in which text tokens and image tokens keep separate weights, each stream its own MLP, and meet only in joint attention. They are followed by 38 single-stream blocks. A sparse autoencoder (SAE) can split an activation of such a block into a few interpretable features, but it reconstructs the activation from itself, so it does not say how an MLP turns the features at its input into the features at its output. A transcoder predicts the output of an MLP from its input, through a wide layer of which only a few features are active. With transcoders in place of the MLPs, the computation of the block runs through features, and the influence of one feature on another can be computed exactly.</p>
-      <p>We train one transcoder per stream for each of the blocks 0 to 15, 32 in all with 49,152 features each, and condition each one on the denoising timestep with FiLM<sup><a href="#ref-film">4</a></sup>. At the same sparsity they reconstruct the MLPs as faithfully as SAEs trained the same way, or slightly better.</p>
+      <p>FLUX.1 [schnell] has 19 double-stream blocks, where the text and image streams keep separate weights and MLPs and meet only in joint attention, followed by 38 single-stream blocks. Unlike sparse autoencoders (SAEs), which reconstruct an activation from itself, transcoders map an MLP's input to its output through sparse, interpretable features. Replacing the MLPs with transcoders routes the computation through features, so the influence of one feature on another can be computed exactly.</p>
     </div>
     <figure class="plate tcfig"><div class="card tc-cards">
       <div class="tc-block">
@@ -162,21 +159,7 @@
       </div>
     </div></figure>
     <div class="folds">
-      <details class="more" id="fold-sae"><summary><span>Transcoders against SAEs<small>the sparsity and faithfulness of both at three layers and in both streams</small></span></summary><div class="fold">
-        <p>At an early, a middle and a late block we trained, per stream, three transcoders and three SAEs with identical architecture, timestep conditioning and training. The only difference is the objective: an SAE reconstructs the MLP output from that output, a transcoder predicts it from the MLP input. In all six configurations transcoders reach a comparable or modestly better tradeoff at matched sparsity. The timestep conditioning<sup><a href="#ref-tide">5</a></sup> matters for the text stream: without it those transcoders reach twice the error at layer 6 and need 3.5 to 5.3 times as many active features at layer 12.</p>
-        <div class="saegrid">
-          <span></span><span class="sg-col">layer 6</span><span class="sg-col">layer 12</span><span class="sg-col">layer 18</span>
-          <span class="sg-row img">image stream</span>
-          <div class="sg-cell"><img src="static/img/figs/tc_vs_sae_0.webp" alt="Layer 6, image stream: nMSE against L0 for transcoders and SAEs" loading="lazy" width="880" height="660"><span class="sg-lab">layer 6, image stream</span></div>
-          <div class="sg-cell"><img src="static/img/figs/tc_vs_sae_1.webp" alt="Layer 12, image stream" loading="lazy" width="880" height="660"><span class="sg-lab">layer 12, image stream</span></div>
-          <div class="sg-cell"><img src="static/img/figs/tc_vs_sae_2.webp" alt="Layer 18, image stream" loading="lazy" width="880" height="660"><span class="sg-lab">layer 18, image stream</span></div>
-          <span class="sg-row txt">text stream</span>
-          <div class="sg-cell"><img src="static/img/figs/tc_vs_sae_3.webp" alt="Layer 6, text stream" loading="lazy" width="880" height="660"><span class="sg-lab">layer 6, text stream</span></div>
-          <div class="sg-cell"><img src="static/img/figs/tc_vs_sae_4.webp" alt="Layer 12, text stream" loading="lazy" width="880" height="660"><span class="sg-lab">layer 12, text stream</span></div>
-          <div class="sg-cell"><img src="static/img/figs/tc_vs_sae_5.webp" alt="Layer 18, text stream" loading="lazy" width="880" height="660"><span class="sg-lab">layer 18, text stream</span></div>
-        </div>
-        <p class="note"><b>Sparsity–faithfulness frontiers</b> of transcoders (squares) and SAEs (circles) on FLUX.1 [schnell]. Each curve is three models at increasing sparsity penalty. Lower left is better.</p>
-      </div></details>
+      <details class="more" id="fold-transcoder" data-fold="transcoder"><summary><span>Training, equations, and transcoders against SAEs<small>the 32 transcoders, their loss, and the sparsity and faithfulness of both at three layers</small></span></summary><div class="fold"><p class="state">Loading this section…</p></div></details>
     </div>
   </div>
 </section>
@@ -185,7 +168,7 @@
   <div class="wrap">
     <div class="prose">
       <h2>Attribution graphs</h2>
-      <p>For one prompt and one denoising step, attention patterns and normalization are frozen at their values on this input, and each MLP is its transcoder plus the reconstruction error it leaves. The output of this local replacement model does not change, and the preactivation of a target feature becomes an exact sum of contributions of earlier features, errors and input embeddings, plus a constant. Backward passes from the target expand its strongest sources into a graph, which is then pruned to what carries most of the influence. The construction follows circuit tracing in language models<sup><a href="#ref-ameisen">1</a>, <a href="#ref-dunefsky">2</a></sup>.</p>
+      <p>For one prompt and one denoising step, attention patterns and normalization are frozen, and each MLP is its transcoder plus the reconstruction error it leaves. The preactivation of a target feature then becomes an exact sum of contributions of earlier features, errors and input embeddings. Backward passes from the target expand its strongest sources into a graph, which is pruned to what carries most of the influence<sup><a href="#ref-ameisen">1</a>, <a href="#ref-dunefsky">2</a></sup>.</p>
     </div>
     <figure class="buildfig" id="fig-build">
       <div class="bf-body">
@@ -212,7 +195,23 @@
     <p class="caption"><b>Building a graph</b> for an image-stream target <i class="f">cat eyes</i> at layer ℓ. A cluster of small circles is one feature at several positions. Outlined circles are sources whose own incoming edges are not yet computed. An edge takes the color of its source.</p>
 
     <div class="folds">
-      <details class="more" id="fold-equations" data-fold="equations"><summary><span>In equations<small>the transcoder, the local replacement model, the weight of an edge, what the edges sum to, pruning</small></span></summary><div class="fold"><p class="state">Loading this section…</p></div></details>
+      <details class="more" id="fold-equations" data-fold="equations"><summary><span>In equations<small>the local replacement model, the weight of an edge, what the edges sum to, pruning</small></span></summary><div class="fold"><p class="state">Loading this section…</p></div></details>
+    </div>
+  </div>
+</section>
+
+<section id="explore" class="band">
+  <div class="wrap">
+    <div class="prose">
+      <h2>Explore the graphs and the dictionary</h2>
+      <p>Every graph of the case studies below and the 80 graphs of the temporal analysis open in the explorer. Hover a feature to light it up on the image and the prompt, click it for its corpus examples, its inputs and its outputs.</p>
+    </div>
+    <div id="launch" class="launch"></div>
+    <div class="folds">
+      <details class="more" id="fold-dictionary"><summary><span>A map of the dictionary<small>features of layers 6 and 12 with the corpus prompts they fire on most</small></span></summary><div class="fold">
+        <p>Abstraction grows with depth. At layer 6 text features follow surface wording, and image features encode graphical primitives such as vertical edges, thin wires, lattices and red regions. At layer 12 they name objects and quantities and, in the image stream, the physics of the scene: reflections, light–shadow boundaries, cast shadows.</p>
+        <div id="atlas"></div>
+      </div></details>
     </div>
   </div>
 </section>
@@ -221,137 +220,165 @@
   <div class="wrap">
     <div class="prose">
       <h2>Case studies</h2>
-      <p>A graph explains one feature at one position and step, not an image, so each case reads a hypothesis off a graph and tests it during generation. The activation of a feature is scaled by α at every position and, unless a case says otherwise, every step: α &gt; 1 amplifies it, α &lt; 0 inverts it, which we call suppression. Ten of the tests ran on prompt grids and were labeled blind, without the annotators seeing the condition. The search was exploratory: we inspected roughly 2,000 features, built about 150 graphs and kept a graph when it suggested a testable hypothesis, not when the intervention later succeeded.</p>
+      <p>A graph explains one feature at one position and step, so each case reads a hypothesis off a graph and tests it during generation. The activation of a feature is scaled by α at every position and, unless a case says otherwise, every step: α &gt; 1 amplifies it, α &lt; 0 inverts it, which we call suppression. Ten of the tests ran on prompt grids and were labeled blind. The search was exploratory: we kept a graph when it suggested a testable hypothesis, not when the intervention later succeeded.</p>
       <p class="hint">In each figure the graph comes first, as groups of features with the summed attribution of their edges on the arrows. Point at a group to see where it fires, click it for its features. Under the graph, each row of the test is one condition: point at a row to see it on the graph, click it to keep it there.</p>
     </div>
-    <ol class="index">
-      <li><a href="#phases"><img src="static/img/steps/t15138-cat-sitting-red-0.webp" alt="" width="64" height="64" loading="lazy" decoding="async"><span><b>Two phases of denoising</b><span class="what">The graphs recover the known shift from prompt-driven to image-driven computation: the text stream's share of a graph's attribution falls from <strong>89.9%</strong> at the first step to <strong>5.4%</strong> at the last. FLUX.1 [dev] repeats it, SD3.5-medium goes halfway.</span></span></a></li>
-      <li><a href="#color"><img src="static/img/graphs/red-car.webp" alt="" width="64" height="64" loading="lazy" decoding="async"><span><b>How color is assembled</b><span class="what">The red feature draws on the color word, on nearby colors and on red things.</span></span></a></li>
-      <li><a href="#prior"><img src="static/img/gallery/wall/ctx_s1.webp" alt="" width="64" height="64" loading="lazy" decoding="async"><span><b>A color prior, and how the graph fixes it</b><span class="what">A white stop sign comes out white on <strong>4 of 30</strong> seeds, and on <strong>27 of 30</strong> once the red feature and three of its graph sources are suppressed.</span></span></a></li>
-      <li><a href="#leakage"><img src="static/img/gallery/more/leak/a100_s42.webp" alt="" width="64" height="64" loading="lazy" decoding="async"><span><b>Color leakage</b><span class="what">Amplifying the red features found in the blue feature's graph turns the blue object red in <strong>25%</strong> of generations.</span></span></a></li>
-      <li><a href="#concept"><img src="static/img/gallery/concept/context_s2.webp" alt="" width="64" height="64" loading="lazy" decoding="async"><span><b>Concept and context are separate channels</b><span class="what">Suppressing context features strips a bat's identity and keeps its shape in <strong>87.5%</strong> of generations, suppressing concept features in <strong>27.1%</strong>.</span></span></a></li>
-      <li><a href="#suppressor"><img src="static/img/gallery/suppressor/both_s1.webp" alt="" width="64" height="64" loading="lazy" decoding="async"><span><b>A feature that suppresses a competing concept</b><span class="what">A dog turns into a cat in <strong>36.1%</strong> of generations when the dog features and a suppressor are suppressed together, at weaker strengths, and in <strong>2.8%</strong> with the dog features alone.</span></span></a></li>
-      <li><a href="#style"><img src="static/img/gallery/more/style/plus_s42.webp" alt="" width="64" height="64" loading="lazy" decoding="async"><span><b>Style from primitives</b><span class="what">Watercolor is a composition of perceptual and linguistic components, not one atomic feature.</span></span></a></li>
-      <li><a href="#reflection"><img src="static/img/gallery/more/refl/l11_s7.webp" alt="" width="64" height="64" loading="lazy" decoding="async"><span><b>A concept and its derivative</b><span class="what">Suppressing a reflection one layer earlier leaves the water intact in <strong>86.4%</strong> of the affected generations, against <strong>37.5%</strong>.</span></span></a></li>
-      <li><a href="#space"><img src="static/img/gallery/more/lr/pr10_s7.webp" alt="" width="64" height="64" loading="lazy" decoding="async"><span><b>Location is steered through the text stream</b><span class="what">Steering the two location supernodes moves the red object to the right half of the image in <strong>85%</strong> of generations.</span></span></a></li>
-      <li><a href="#counting"><img src="static/img/gallery/more/count/seven_s42.webp" alt="" width="64" height="64" loading="lazy" decoding="async"><span><b>Numerals order the count but do not set it</b><span class="what">Amplifying <i>three</i>, <i>four</i>, <i>five</i> and <i>seven</i> on prompts that ask for five objects gives <strong>4.33</strong>, <strong>5.49</strong>, <strong>6.44</strong> and <strong>8.05</strong> on average.</span></span></a></li>
-      <li><a href="#failures"><img src="static/img/gallery/more/neg/base_s42.webp" alt="" width="64" height="64" loading="lazy" decoding="async"><span><b>Where the prompt does not reach the image</b><span class="what">On <i>a room without a cat</i>, amplifying the emptiness that the text stream represents removes the cat in only <strong>12.5%</strong> of generations, against <strong>8.75%</strong> without it.</span></span></a></li>
-    </ol>
 
     <article class="case" id="phases">
       <div class="prose">
         <h3>Two phases of denoising</h3>
-        <p>The same network runs at every denoising step. We traced 20 image-stream target features at each of the four steps of FLUX.1 [schnell], 80 graphs like the one <a href="#top">at the top of the page</a>, and measured how much of each graph's attribution comes from each stream. The fraction of edges that cross between the streams falls from 14.9% to 2.0% on average, and every one of the 20 targets ends with a higher image share and a lower fraction of crossing edges than it starts with.</p>
+        <p class="takeaway">The graphs recover the known shift from prompt-driven to image-driven computation: the text stream's share of a graph's attribution falls from <strong>89.9%</strong> at the first step to <strong>5.4%</strong> at the last. FLUX.1 [dev] repeats it, SD3.5-medium goes halfway.</p>
+      </div>
+      <div class="prose">
+        <p>We traced 20 image-stream target features at each of the four steps of FLUX.1 [schnell], 80 graphs like the one <a href='#top'>at the top of the page</a>, and measured how much of each graph's attribution comes from each stream. The fraction of edges that cross between the streams falls from 14.9% to 2.0% on average, and every one of the 20 targets ends with a higher image share and a lower fraction of crossing edges than it starts with.</p>
       </div>
       <div id="fig-tempo-steps" class="fig"></div>
       <div class="prose">
         <p>The shift is not uniform over depth: for the five targets at layer 12, by step 3 most image-stream edges come from layers 0–1 and 4–7, while layers 2–3 stay nearly inactive at every step.</p>
       </div>
       <div id="fig-tempo-layers" class="fig"></div>
-      <div class="prose">
-        <p>Earlier work reached this two-phase view of denoising without circuits<sup><a href="#ref-ediff">6</a>, <a href="#ref-guidance">7</a>, <a href="#ref-tinaz">8</a></sup>, and a low image share at the first step is expected, as generation starts from noise. The graphs recover the shift from the inside, and it holds causally: suppressing the cat's text-stream supernode removes the cat in 72.2% of generations at steps 0–1 and in none of 36 at steps 2–3. Semantic interventions work when applied early.</p>
-      </div>
-      <div id="fig-tempo-test" class="fig"></div>
-      <div class="prose">
+      <div class="folds">
+        <details class="more" id="fold-phases-more"><summary><span>The causal test, and three backbones<small>suppressing the text supernode early or late, earlier work, FLUX.1 [dev] and SD3.5-medium</small></span></summary><div class="fold">
+        <p>The shift holds causally: suppressing the cat's text-stream supernode removes the cat in 72.2% of generations at steps 0–1 and in none of 36 at steps 2–3. Semantic interventions work when applied early.</p>
+        <div id="fig-tempo-test" class="fig"></div>
+        <p>Earlier work reached this two-phase view of denoising without circuits<sup><a href="#ref-ediff">6</a>, <a href="#ref-guidance">7</a>, <a href="#ref-tinaz">8</a></sup>, and a low image share at the first step is expected, as generation starts from noise. The graphs recover the shift from the inside.</p>
         <p><b>Three backbones.</b> With transcoders trained by the same recipe and the same 20 prompts, FLUX.1 [dev] reproduces the shift, its image-stream share rising from 22.1% to 93.9% (its higher start comes from six targets whose re-selected features are barely active at the first noise level). SD3.5-medium<sup><a href="#ref-sd35">9</a></sup> moves the same way but only halfway, from 8.5% to 63.9%: its text-driven phase lasts longer.</p>
+        <div id="fig-tempo-backbones" class="fig"></div>
+      </div></details>
       </div>
-      <div id="fig-tempo-backbones" class="fig"></div>
     </article>
 
     <article class="case" id="color">
       <div class="prose">
         <h3>How color is assembled</h3>
+        <p class="takeaway">The red feature draws on the color word, on nearby colors and on red things.</p>
+      </div>
+      <div class="prose">
         <p>The <button class="feat" data-key="L10/img/40684">red</button> feature fires on red regions of any object, and its graph is stable across prompts. Most attribution comes from the text stream through three channels: the color word itself, nearby colors (<i>orange</i>, and <i>purple</i> with a negative sign) and red things (<i>tomatoes</i>, the <i>Canadian flag</i>). The image side barely changes between prompts, apart from a feature of a nearby color, <button class="feat" data-key="L9/img/45849">pink</button> on a red dress and <button class="feat" data-key="L9/img/45707">orange</button> on a red sunset.</p>
       </div>
       <div data-exhibit="color" class="fig"></div>
-      <div class="prose">
+      <div class="folds">
+        <details class="more" id="fold-apple"><summary><span>Turning a red apple blue<small>suppressing red and amplifying blue on one prompt</small></span></summary><div class="fold">
         <p>On <q class="prompt">a red apple on a wooden table</q>, suppressing the red features gives the model's natural green, amplifying blue features alone has no visible effect, and only both together give a blue apple, on 3 of 5 seeds (not evaluated on a larger grid). This suggests that an explicit color word creates an activation that has to be actively suppressed.</p>
+        <div data-rows="apple" class="fig"></div>
+      </div></details>
       </div>
-      <div data-rows="apple" class="fig"></div>
     </article>
 
     <article class="case" id="prior">
       <div class="prose">
         <h3>A color prior, and how the graph fixes it</h3>
-        <p>Color priors from the training data turn atypical colors into the usual one: <q class="prompt">a white stop sign</q>, <q class="prompt">a black ladybug</q> and <q class="prompt">a blue pomegranate</q> come out red. In the graph of the image-stream <button class="feat" data-key="L10/img/40684">red</button> feature two text-stream signals compete: features on the object's tokens push it up, features of the requested color push it down, and often the prior wins.</p>
+        <p class="takeaway">A white stop sign comes out white on <strong>4 of 30</strong> seeds, and on <strong>27 of 30</strong> once the red feature and three of its graph sources are suppressed.</p>
+      </div>
+      <div class="prose">
+        <p>Training-data color priors often override atypical prompts: <q class="prompt">a white stop sign</q>, <q class="prompt">a black ladybug</q> and <q class="prompt">a blue pomegranate</q> all come out red. In the graph of the image-stream <button class="feat" data-key="L10/img/40684">red</button> feature two text-stream signals compete: features on the object's tokens push it up, features of the requested color push it down, and the prior usually wins.</p>
       </div>
       <div data-exhibit="prior" class="fig"></div>
       <div class="prose">
-        <p>If the prior lives in those sources, suppressing the red feature alone should not be enough, because its sources keep pushing it back up. It is not: alone it gives the requested color on 8 to 12 of 30 seeds, together with three associative sources picked from its graph on 26 to 30, on all three prompts.</p>
-        <p><b>A matched budget.</b> A four-feature intervention could win simply by touching more features. So we keep the target and choose its three companions from one pool, the text-stream features of layers 0–7, by one of four rules: the top three by activation on the prompt tokens, by contrast against a neutral prompt, by co-activation with the target over a 48-prompt corpus, or the three graph sources above, fixed before this comparison was run. The first three use activations only, so an SAE could apply them.</p>
+        <p>Suppressing the red feature alone gives the requested color on 8 to 12 of 30 seeds, together with three sources picked from its graph on 26 to 30, on all three prompts.</p>
       </div>
-      <div id="fig-budget" class="fig"></div>
-      <div class="prose">
-        <p>The graph set is not better than co-activation at producing the requested color, 82.1% against 76.7%, a difference that is not statistically significant. Within this dictionary and at this budget it contributes selectivity: it destroys the object in 13.8% of generations, co-activation in 21.7%. It fails worst on <q class="prompt">a blue strawberry on a white plate</q>, destroying the object on all 30 seeds: when the color is part of what makes the object recognizable, suppressing its associative channel removes the object too.</p>
-        <p><b>Three backbones.</b> On FLUX.1 [dev] and SD3.5-medium, with the sets found again in each dictionary and every generation judged by one vision-language model<sup><a href="#ref-qwen">10</a></sup> (the second view of the figure), the graph set leads co-activation on FLUX.1 [dev] in both respects, 81.9% against 62.7% with the requested color and 7.2% against 31.3% destroyed. On SD3.5-medium it leads too, 65.7% against 41.4%, but loses a third of the objects.</p>
+      <div class="folds">
+        <details class="more" id="fold-budget"><summary><span>A matched budget<small>the graph sources against activation-only selections of the same size, on three backbones</small></span></summary><div class="fold">
+        <p>To control for editing four features instead of one, we compare our three graph sources against three activation-only (SAE-compatible) baselines drawn from the same pool, the text-stream features of layers 0–7. The graph set is not significantly better than co-activation at producing the requested color, 82.1% against 76.7%, but it destroys the object less often, in 13.8% of generations against 21.7%.</p>
+        <div id="fig-budget" class="fig"></div>
+        <p>On FLUX.1 [dev] and SD3.5-medium, with every generation judged by one vision-language model<sup><a href="#ref-qwen">10</a></sup>, the graph set leads co-activation on the requested color, 81.9% against 62.7% and 65.7% against 41.4%.</p>
+      </div></details>
       </div>
     </article>
 
     <article class="case" id="leakage">
       <div class="prose">
         <h3>Color leakage</h3>
-        <p>Color leakage, the failure to bind colors to the right objects, is a standard pathology of text-to-image models. On <q class="prompt">a red apple and a blue cup</q> the graph of the <button class="feat" data-key="L10/img/48885">blue</button> feature holds, besides the expected blue sources, a few red text features, one to two orders of magnitude weaker than the dominant ones. If this spurious attribution is causal, amplifying them should turn the cup red.</p>
+        <p class="takeaway">Amplifying the red features found in the blue feature's graph turns the blue object red in <strong>25%</strong> of generations.</p>
+      </div>
+      <div class="prose">
+        <p>On <q class="prompt">a red apple and a blue cup</q> the graph of the <button class="feat" data-key="L10/img/48885">blue</button> feature holds, besides the expected blue sources, a few red text features, one to two orders of magnitude weaker than the dominant ones.</p>
       </div>
       <div data-exhibit="leakage" class="fig"></div>
       <div class="prose">
-        <p>It does, on some seeds (16 prompts × 5 seeds, α = +30), while more often the surroundings turn red instead, in 62.5% of generations. The cause of leakage is localizable to specific features, but they enter the graph only on some seeds, and where they do not, the steering hits the wrong places.</p>
+        <p>Amplifying them turns the cup red on some seeds, while more often the surroundings turn red instead, in 62.5% of generations at α = +30. The red features enter the graph only on some seeds, and where they do not, the steering hits the wrong places.</p>
       </div>
     </article>
 
     <article class="case" id="concept">
       <div class="prose">
         <h3>Concept and context are separate channels</h3>
-        <p>A graph shows two kinds of features around a concept. <em>Concept</em> features fire on the tokens of the concept itself. <em>Context</em> features fire on related but different words: the five used here are influential sources in the concept feature's graph that are not concept features. For <q class="prompt">a baseball bat on a table</q> the concept set is <button class="feat" data-key="L11/txt/12936">baseball bat</button> at layer 11 with four features of layers 7–9 on the same tokens, the context set five text features of layers 5–9 that fire on <i>baseball</i>, <i>batter</i>, <i>hand</i>, <i>glove</i> and <i>skis</i>. Both are read off this one graph and applied unchanged to every prompt of the test.</p>
+        <p class="takeaway">Suppressing context features strips a bat's identity and keeps its shape in <strong>87.5%</strong> of generations, suppressing concept features in <strong>27.1%</strong>.</p>
+      </div>
+      <div class="prose">
+        <p>Around a concept, a graph separates two channels: <em>concept</em> features firing on the concept's tokens, and <em>context</em> features firing on related words. On <q class="prompt">a baseball bat on a table</q> we read both sets off one graph, five concept features on <i>baseball bat</i> and five context sources, and apply them unchanged across all test prompts.</p>
       </div>
       <div data-exhibit="concept" data-scenes="0" class="fig"></div>
       <div class="prose">
-        <p>Without the concept features the bat turns into a nearby object, often a ball. Without the context features it keeps its shape but becomes a featureless wooden stick. On 16 prompts × 3 seeds at α = −15, both sets together leave a recognizable bat in 2.1% of generations. Ranking features by activation on the concept's tokens, as single-feature steering does, finds the concept set. The context set comes from the graph.</p>
-        <p><b>Two senses of one word.</b> On the bare prompt <q class="prompt">a bat</q> the graph holds animal, baseball and party senses at once, while the model draws a flying bat on every seed. The baseball features have positive attribution, so amplifying the context features should steer toward the weaker sense. It does: the baseball reading appears in 33% of generations at α = +30 and in 70% at α = +100.</p>
+        <p>Suppressing concept features turns the bat into another object (often a ball), whereas suppressing context features strips its identity into a plain wooden stick. Together they leave a recognizable bat in <strong>2.1%</strong> of generations. Activation ranking (as in single-feature steering) finds the concept set. The context set comes from the graph.</p>
       </div>
-      <div data-exhibit="concept" data-scenes="1" class="fig"></div>
+      <div class="folds">
+        <details class="more" id="fold-polysemy"><summary><span>Two senses of one word<small>the same context features steer a bare bat from the animal to baseball</small></span></summary><div class="fold">
+        <p>On the bare prompt <q class="prompt">a bat</q> the model always draws the animal, yet the graph holds animal, baseball and party senses at once. Amplifying the baseball context features steers toward the weaker sense, yielding a baseball bat in <strong>33%</strong> of generations at α = +30 and <strong>70%</strong> at α = +100.</p>
+        <div data-exhibit="concept" data-scenes="1" class="fig"></div>
+      </div></details>
+      </div>
     </article>
 
     <article class="case" id="suppressor">
       <div class="prose">
         <h3>A feature that suppresses a competing concept</h3>
-        <p>Graphs keep negative edges. In the graph of the image-stream <button class="feat" data-key="L12/img/15138">cat</button> feature at layer 12, a text feature at layer 7, <button class="feat" data-key="L7/txt/17694">dog-suppressor</button>, fires most on dog breeds (<i>wiener dog</i>, <i>dachshund</i>) and has many negative outgoing edges, nearly all landing on features that excite the cat feature. On a dog prompt it is about twice as active as on a cat prompt. The hypothesis: on dog prompts it holds cat features down.</p>
+        <p class="takeaway">A dog turns into a cat in <strong>36.1%</strong> of generations when the dog features and a suppressor are suppressed together, at weaker strengths, and in <strong>2.8%</strong> with the dog features alone.</p>
       </div>
-      <div data-exhibit="suppressor" class="fig"></div>
       <div class="prose">
-        <p>The test uses 12 scenes, each prompted once with a dog and once with a cat. On cat prompts, suppressing the cat features removes the cat in 88.9% of generations. On dog prompts, inverting the suppressor alone never produces a cat (0 of 36), as the graph predicts, since dog semantics is carried by other features. Suppressing the dog features alone removes the dog in 29 of 36 generations but produces a cat in only one. Switching a concept takes acting on what is present and on what holds the alternative down. The joint condition differs from the single ones in both the suppressor and the strength, so it shows that the suppressor channel contributes, not an isolated single-variable effect.</p>
+        <p>In the graph of the image-stream <button class="feat" data-key="L12/img/15138">cat</button> feature at layer 12, a text feature at layer 7, <button class="feat" data-key="L7/txt/17694">dog-suppressor</button>, fires most on dog breeds and has many negative outgoing edges, nearly all landing on features that excite the cat feature. The hypothesis: on dog prompts it holds cat features down.</p>
+      </div>
+      <div data-exhibit="suppressor" data-scenes="0" class="fig"></div>
+      <div class="prose">
+        <p>Neither single intervention switches the animal: inverting the suppressor never produces a cat (0 of 36), while suppressing the dog features removes the dog in 29 of 36 generations but produces a cat in only one. Switching a concept takes acting on both what is present and what holds the alternative down. The joint condition differs from the single ones in both the suppressor and the strength, so it shows that the suppressor channel contributes, not an isolated single-variable effect.</p>
+      </div>
+      <div class="folds">
+        <details class="more" id="fold-suppressor-control"><summary><span>The control on cat prompts<small>the same graph on a cat prompt, and the cat removed through its own features</small></span></summary><div class="fold">
+        <p>The test uses 12 scenes, each prompted once with a dog and once with a cat. On a dog prompt the suppressor is about twice as active as on a cat prompt. On cat prompts, suppressing the cat features removes the cat in 88.9% of generations.</p>
+        <div data-exhibit="suppressor" data-scenes="1" class="fig"></div>
+      </div></details>
       </div>
     </article>
 
     <article class="case" id="style">
       <div class="prose">
         <h3>Style from primitives</h3>
-        <p>A <button class="feat" data-key="L11/img/34350">watercolor</button> feature at layer 11 of the image stream, found with contrastive prompts, has nothing about the depicted object among its strongest sources. Its graph decomposes into stylistic components in both streams: image features for clouds and steam and for bright multicolored imagery, text features for light haze and smoke, for painting and for pastel colors. Together they cover what descriptions of watercolor usually name: a pastel palette, soft hazy edges, varied color.</p>
+        <p class="takeaway">Watercolor is a composition of perceptual and linguistic components, not one atomic feature.</p>
+      </div>
+      <div class="prose">
+        <p>A <button class="feat" data-key="L11/img/34350">watercolor</button> feature at layer 11 of the image stream has nothing about the depicted object among its strongest sources. Its graph decomposes into stylistic components in both streams: image features for clouds and steam and for bright multicolored imagery, text features for light haze and smoke, for painting and for pastel colors.</p>
       </div>
       <div data-exhibit="style" class="fig"></div>
       <div class="prose">
-        <p>Steering five components together weakens the style toward a realistic portrait or strengthens it into looser washes, with the subject unchanged. Style has no binary success criterion, so this case was not part of the blind evaluation and is an illustration, not a measured effect.</p>
+        <p>Steering five components together weakens the style toward a realistic portrait or strengthens it into looser washes, with the subject unchanged. Style has no binary success criterion, so this case is an illustration, not a measured effect.</p>
       </div>
     </article>
 
     <article class="case" id="reflection">
       <div class="prose">
         <h3>A concept and its derivative</h3>
-        <p><button class="feat" data-key="L12/img/1023" data-step="1">reflection</button> at layer 12 fires on reflections in water, mirrors and glass, not on the objects themselves. Its graphs on a castle and on a mountain reflected in water, at step 1, share one source, a layer-11 feature with a matching activation map and an attribution about an order of magnitude larger than that of any other feature. The hypothesis: the layer-11 feature represents reflection closer to its origin, and the layer-12 one is a downstream derivative, entangled with the surrounding surface.</p>
+        <p class="takeaway">Suppressing a reflection one layer earlier leaves the water intact in <strong>86.4%</strong> of the affected generations, against <strong>37.5%</strong>.</p>
+      </div>
+      <div class="prose">
+        <p><button class="feat" data-key="L12/img/1023" data-step="1">reflection</button> at layer 12 fires on reflections in water, mirrors and glass. Its graphs on a castle and on a mountain reflected in water share one source, a layer-11 feature with a matching activation map and an attribution about an order of magnitude larger than that of any other feature. The hypothesis: the layer-11 feature represents reflection closer to its origin, and the layer-12 one is a downstream derivative, entangled with the surrounding surface.</p>
       </div>
       <div data-exhibit="reflection" class="fig"></div>
       <div class="prose">
-        <p>Suppressing the layer-12 feature removes the reflection but deforms the water. Suppressing the layer-11 one leaves the surface intact while the reflection turns into a blurred patch. On 17 prompts × 5 seeds, among generations whose reflection is removed or weakened, the surface stays intact in 86.4% for layer 11 against 37.5% for layer 12. Two layer-11 features that the graph ranks far below the dominant source leave all 85 generations unchanged.</p>
+        <p>Suppressing the layer-12 feature removes the reflection but deforms the water. Suppressing the layer-11 one leaves the surface intact while the reflection turns into a blurred patch. Two layer-11 features that the graph ranks far below the dominant source leave all 85 generations unchanged.</p>
       </div>
     </article>
 
     <article class="case" id="space">
       <div class="prose">
         <h3>Location is steered through the text stream</h3>
+        <p class="takeaway">Steering the two location supernodes moves the red object to the right half of the image in <strong>85%</strong> of generations.</p>
+      </div>
+      <div class="prose">
         <p>Around layer 7 of the text stream, location features <button class="feat" data-key="L7/txt/5026">left</button> and <button class="feat" data-key="L7/txt/7801">right</button> fire on their words whichever object the location is bound to. Swap the two objects in the prompt, and the location that enters the graph of the red feature follows the red object. We did not find clearly interpretable spatial features in the image stream.</p>
       </div>
       <div data-exhibit="space" class="fig"></div>
       <div class="prose">
-        <p>On 16 prompts × 5 seeds at α = 10, suppressing <i>left</i> alone moves the red object to the right half in 39% of generations. The opposite pair leaves the composition unchanged in 97.5%, as the graph predicts, since the object is already on the left. A sweep of the pair bounds the usable range: at α = 3 the composition is unchanged in 98.8%, at α = 100 the image degrades beyond recognition in 74 of 80 generations.</p>
+        <p>At α = 10, suppressing <i>left</i> alone moves the red object to the right half in 39% of generations. The opposite pair leaves the composition unchanged in 97.5%, as the graph predicts. A sweep of the pair bounds the usable range: at α = 3 the composition is unchanged in 98.8%, at α = 100 the image degrades beyond recognition in 74 of 80 generations.</p>
       </div>
       <div class="folds">
         <details class="more" id="fold-space-maps" data-fold="space-maps"><summary><span>Why the location follows the red object<small>the activation maps of the location features over the prompt tokens</small></span></summary><div class="fold"><p class="state">Loading this section…</p></div></details>
@@ -361,183 +388,34 @@
     <article class="case" id="counting">
       <div class="prose">
         <h3>Numerals order the count but do not set it</h3>
-        <p>An image-stream feature at layer 14, <button class="feat" data-key="L14/img/14079">multiplicity</button>, grows with the number of objects: about as active on five apples as on three, several times more than on one. Across its three graphs the image side is much the same, and the larger difference is in the text stream: <i>single</i> and <i>one</i> on one apple, mostly <i>three</i> on three, and on five a diffuse mixture of numerals from <i>two</i> to <i>eight</i>. The text-stream representation of five is not sharp, a candidate source of counting errors.</p>
+        <p class="takeaway">Amplifying <i>three</i>, <i>four</i>, <i>five</i> and <i>seven</i> on prompts that ask for five objects gives <strong>4.33</strong>, <strong>5.49</strong>, <strong>6.44</strong> and <strong>8.05</strong> on average.</p>
+      </div>
+      <div class="prose">
+        <p>An image-stream feature at layer 14, <button class="feat" data-key="L14/img/14079">multiplicity</button>, grows with the number of objects. Across its three graphs the image side is much the same, and the larger difference is in the text stream: <i>single</i> and <i>one</i> on one apple, mostly <i>three</i> on three, and on five a diffuse mixture of numerals from <i>two</i> to <i>eight</i>.</p>
       </div>
       <div data-exhibit="counting" class="fig"></div>
       <div class="prose">
-        <p>Amplifying a numeral's supernode changes the count monotonically in the numeral, but the mean never lands on the numeral itself. Without intervention it is 5.31 objects. The model orders numerals but has no sharp representation of their values.</p>
+        <p>Amplifying a numeral's supernode changes the count monotonically in the numeral, but the mean never lands on the numeral itself. Without intervention it is 5.31 objects.</p>
       </div>
     </article>
 
     <article class="case" id="failures">
       <div class="prose">
         <h3>Where the prompt does not reach the image</h3>
-        <p>Two systematic failures that the graphs diagnose as failures of transfer between the streams: the text stream carries what the prompt requires, and that does not drive the image stream.</p>
-        <p><b>Negation.</b> On <q class="prompt">a room without a cat</q> a text feature <button class="feat" data-key="L10/txt/48010">empty</button> fires on <i>without</i>, and its graph holds other emptiness features: the text stream represents the empty room. Amplifying all of them rarely removes the cat. The cat is absent from all 80 generations only when its own text supernode is suppressed.</p>
+        <p class="takeaway">On <i>a room without a cat</i>, amplifying the emptiness that the text stream represents removes the cat in only <strong>12.5%</strong> of generations, against <strong>8.75%</strong> without it.</p>
+      </div>
+      <div class="prose">
+        <p>On <q class="prompt">a room without a cat</q> a text feature <button class="feat" data-key="L10/txt/48010">empty</button> fires on <i>without</i>, and its graph holds other emptiness features: the text stream represents the empty room. Amplifying all of them rarely removes the cat. The cat is absent from all 80 generations only when its own text supernode is suppressed.</p>
       </div>
       <div data-exhibit="negation" class="fig"></div>
-      <div class="prose">
-        <p><b>A hard prior.</b> The model draws round wheels on <q class="prompt">a bicycle with square wheels</q>. On <i>square wheels</i> the preactivation of a text feature <button class="feat" data-key="L10/txt/42230">round</button> drops below one in magnitude, yet the wheels stay round, and suppressing the roundness features has no effect. Of four interventions, only amplifying angularity features of the image stream comes close, drawing square outlines around wheels that stay round.</p>
-      </div>
-      <div data-exhibit="wheels" class="fig"></div>
-      <div class="prose">
+      <div class="folds">
+        <details class="more" id="fold-wheels"><summary><span>A hard prior: square wheels<small>a second failure of transfer between the streams</small></span></summary><div class="fold">
+        <p>The model draws round wheels on <q class="prompt">a bicycle with square wheels</q>. On <i>square wheels</i> the preactivation of a text feature <button class="feat" data-key="L10/txt/42230">round</button> drops below one in magnitude, yet the wheels stay round, and suppressing the roundness features has no effect. Of four interventions, only amplifying angularity features of the image stream comes close, drawing square outlines around wheels that stay round.</p>
+        <div data-exhibit="wheels" class="fig"></div>
         <p>This fits the shift of the first case: the text stream's influence decays toward the later steps, and against a strong image-side prior the shrinking text channel may be too weak.</p>
+      </div></details>
       </div>
     </article>
-  </div>
-</section>
-
-<section id="explore" class="band">
-  <div class="wrap">
-    <div class="prose">
-      <h2>Explore the graphs and the dictionary</h2>
-      <p>Every graph above and the 80 graphs of the temporal analysis open in the explorer. Hover a feature to light it up on the image and the prompt, click it for its corpus examples, its inputs and its outputs.</p>
-    </div>
-    <div id="launch" class="launch"></div>
-
-    <div class="prose" style="margin-top:56px">
-      <h3>A map of the dictionary</h3>
-      <p>Features of layers 6 and 12 with the corpus prompts they fire on most. Abstraction grows with depth. At layer 6 text features follow surface wording, and image features encode graphical primitives such as vertical edges, thin wires, lattices and red regions. At layer 12 they name objects and quantities and, in the image stream, the physics of the scene: reflections, light–shadow boundaries, cast shadows.</p>
-    </div>
-    <div id="atlas"></div>
-  </div>
-</section>
-
-<section id="evidence">
-  <div class="wrap">
-    <div class="prose">
-      <h2>How far to trust a graph</h2>
-      <p>A graph is computed on a replacement of the model and pruned. We check how much of the original computation it keeps, and test the case studies blind.</p>
-    </div>
-
-    <div class="ev" id="ev-graphs">
-      <h3>Do the graphs describe the original model?</h3>
-      <p>A pruned graph should account for most of what it explains, and its edges should predict what happens in the original model when a source is removed. We check both on the 86 graphs of the case-study targets, which are therefore not an independent sample.</p>
-      <div class="plate">
-        <div class="card">
-          <p class="kicker">What a pruned graph accounts for <span>shares of the explained quantity, percent, mean over targets</span></p>
-          <div class="shares">
-            <span class="s-lab">Image targets<small>51 graphs</small></span><div class="sharestack" role="img" aria-label="Image targets: feature vertices 46.1, error vertices 30.1, input vertices 11.9, threshold residual 7.5, pruning loss 4.4"><span class="s-feat" style="--v:46.1" title="feature vertices: 46.1">46.1</span><span class="s-err" style="--v:30.1" title="error vertices: 30.1">30.1</span><span class="s-in" style="--v:11.9" title="input vertices: 11.9">11.9</span><span class="s-thr" style="--v:7.5" title="threshold residual: 7.5">7.5</span><span class="s-prn" style="--v:4.4" title="pruning loss: 4.4">4.4</span></div>
-            <span class="s-lab">Text targets<small>35 graphs</small></span><div class="sharestack" role="img" aria-label="Text targets: feature vertices 84.1, error vertices 3.5, input vertices 5.9, threshold residual 0.7, pruning loss 5.8"><span class="s-feat" style="--v:84.1" title="feature vertices: 84.1">84.1</span><span class="s-err" style="--v:3.5" title="error vertices: 3.5">3.5</span><span class="s-in" style="--v:5.9" title="input vertices: 5.9">5.9</span><span class="s-thr" style="--v:0.7" title="threshold residual: 0.7"></span><span class="s-prn" style="--v:5.8" title="pruning loss: 5.8">5.8</span></div>
-            <span class="s-lab">All<small>86 graphs</small></span><div class="sharestack" role="img" aria-label="All targets: feature vertices 61.6, error vertices 19.3, input vertices 9.5, threshold residual 4.7, pruning loss 5.0"><span class="s-feat" style="--v:61.6" title="feature vertices: 61.6">61.6</span><span class="s-err" style="--v:19.3" title="error vertices: 19.3">19.3</span><span class="s-in" style="--v:9.5" title="input vertices: 9.5">9.5</span><span class="s-thr" style="--v:4.7" title="threshold residual: 4.7">4.7</span><span class="s-prn" style="--v:5.0" title="pruning loss: 5.0">5.0</span></div>
-          </div>
-          <ul class="legend">
-            <li><span class="sw s-feat"></span>feature vertices</li>
-            <li><span class="sw s-err"></span>error vertices</li>
-            <li><span class="sw s-in"></span>input vertices</li>
-            <li><span class="sw s-thr"></span>lost to the extraction thresholds</li>
-            <li><span class="sw s-prn"></span>lost to pruning</li>
-          </ul>
-        </div>
-        <div class="card">
-          <p class="kicker">Remove one feature from the original model: do the others change as the graph predicts? <span>Spearman rank correlation of the predicted and the measured changes, mean over graphs</span></p>
-          <div class="meters agree">
-            <span class="m-lab">Image targets<small>51 graphs</small></span><span class="m-bar" style="--v:0.676"><i></i></span><span class="m-val">0.68</span>
-            <span class="m-lab">Text targets<small>35 graphs</small></span><span class="m-bar" style="--v:0.545"><i></i></span><span class="m-val">0.55</span>
-            <span class="m-lab">Cross-layer transcoders on a language model<small>for comparison, in a related test<sup><a href="#ref-ameisen">1</a></sup></small></span><span class="m-bar dim" style="--v:0.72"><i></i></span><span class="m-val">0.72</span>
-          </div>
-          <p class="note">In each graph its 30 most influential features are removed one at a time, in the original model and not in the replacement, and the change in each of the other 29 is compared with the influence the graph predicts.</p>
-        </div>
-      </div>
-      <div class="folds">
-        <details class="more" id="fold-graph-validation" data-fold="graph-validation"><summary><span>The two checks in full<small>the residuals before and after pruning, which vertices are ablated, the correlations and the shares as tables</small></span></summary><div class="fold"><p class="state">Loading this section…</p></div></details>
-      </div>
-    </div>
-
-    <div class="ev" id="ev-backbones">
-      <h3>The same checks on three backbones</h3>
-      <p>For FLUX.1 [dev] and SD3.5-medium we trained 32 transcoders each by the recipe of FLUX.1 [schnell] and kept its tracing parameters. Their local replacement models are nearly as exact, and their graphs, those of the temporal analysis, correlate somewhat less well with ablation in the original model.</p>
-      <div class="plate bcards">
-        <div class="card">
-          <h4>FLUX.1 [schnell]</h4>
-          <div class="spec">
-            <svg class="arch" viewBox="0 0 232 21" aria-hidden="true"><rect class="i" x="0" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="0" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="4" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="4" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="8" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="8" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="12" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="12" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="16" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="16" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="20" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="20" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="24" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="24" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="28" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="28" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="32" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="32" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="36" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="36" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="40" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="40" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="44" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="44" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="48" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="48" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="52" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="52" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="56" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="56" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="60" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="60" y="11" width="3" height="10" rx="0.6"/><rect class="o" x="64" y="0" width="3" height="10" rx="0.6"/><rect class="o" x="64" y="11" width="3" height="10" rx="0.6"/><rect class="o" x="68" y="0" width="3" height="10" rx="0.6"/><rect class="o" x="68" y="11" width="3" height="10" rx="0.6"/><rect class="o" x="72" y="0" width="3" height="10" rx="0.6"/><rect class="o" x="72" y="11" width="3" height="10" rx="0.6"/><rect class="s" x="80" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="84" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="88" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="92" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="96" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="100" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="104" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="108" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="112" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="116" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="120" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="124" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="128" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="132" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="136" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="140" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="144" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="148" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="152" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="156" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="160" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="164" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="168" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="172" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="176" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="180" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="184" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="188" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="192" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="196" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="200" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="204" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="208" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="212" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="216" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="220" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="224" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="228" y="0" width="3" height="21" rx="0.6"/></svg>
-            <p>19 double-stream and 38 single-stream blocks. Transcoders on blocks 0–15, both streams, 49,152 features each.</p>
-            <svg class="steps" viewBox="0 0 232 10" aria-hidden="true"><rect x="0.00" y="0" width="55.75" height="10" rx="2"/><rect x="58.75" y="0" width="55.75" height="10" rx="2"/><rect x="117.50" y="0" width="55.75" height="10" rx="2"/><rect x="176.25" y="0" width="55.75" height="10" rx="2"/></svg>
-            <p>4 denoising steps, no guidance.</p>
-          </div>
-          <div class="meters">
-            <span class="m-lab">All MLPs replaced, latent cosine similarity</span><span class="m-bar dim" style="--v:0.7839"><i></i></span><span class="m-val">0.7839</span>
-            <span class="m-lab">Local replacement model at σ = 1</span><span class="m-bar" style="--v:0.9854"><i></i></span><span class="m-val">0.9854</span>
-            <span class="m-lab">Local replacement model at σ ≈ 0.25</span><span class="m-bar" style="--v:1"><i></i></span><span class="m-val">1.0000</span>
-            <span class="m-lab">Graph against ablation, median rank correlation</span><span class="m-bar" style="--v:0.69"><i></i></span><span class="m-val">0.69</span>
-          </div>
-        </div>
-        <div class="card">
-          <h4>FLUX.1 [dev]</h4>
-          <div class="spec">
-            <svg class="arch" viewBox="0 0 232 21" aria-hidden="true"><rect class="i" x="0" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="0" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="4" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="4" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="8" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="8" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="12" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="12" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="16" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="16" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="20" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="20" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="24" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="24" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="28" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="28" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="32" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="32" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="36" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="36" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="40" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="40" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="44" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="44" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="48" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="48" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="52" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="52" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="56" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="56" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="60" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="60" y="11" width="3" height="10" rx="0.6"/><rect class="o" x="64" y="0" width="3" height="10" rx="0.6"/><rect class="o" x="64" y="11" width="3" height="10" rx="0.6"/><rect class="o" x="68" y="0" width="3" height="10" rx="0.6"/><rect class="o" x="68" y="11" width="3" height="10" rx="0.6"/><rect class="o" x="72" y="0" width="3" height="10" rx="0.6"/><rect class="o" x="72" y="11" width="3" height="10" rx="0.6"/><rect class="s" x="80" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="84" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="88" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="92" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="96" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="100" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="104" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="108" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="112" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="116" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="120" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="124" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="128" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="132" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="136" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="140" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="144" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="148" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="152" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="156" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="160" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="164" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="168" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="172" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="176" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="180" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="184" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="188" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="192" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="196" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="200" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="204" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="208" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="212" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="216" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="220" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="224" y="0" width="3" height="21" rx="0.6"/><rect class="s" x="228" y="0" width="3" height="21" rx="0.6"/></svg>
-            <p>19 double-stream and 38 single-stream blocks. Transcoders on blocks 0–15, both streams, 49,152 features each.</p>
-            <svg class="steps" viewBox="0 0 232 10" aria-hidden="true"><rect x="0.00" y="0" width="3.17" height="10" rx="1"/><rect x="4.67" y="0" width="3.17" height="10" rx="1"/><rect x="9.34" y="0" width="3.17" height="10" rx="1"/><rect x="14.01" y="0" width="3.17" height="10" rx="1"/><rect x="18.68" y="0" width="3.17" height="10" rx="1"/><rect x="23.35" y="0" width="3.17" height="10" rx="1"/><rect x="28.02" y="0" width="3.17" height="10" rx="1"/><rect x="32.69" y="0" width="3.17" height="10" rx="1"/><rect x="37.36" y="0" width="3.17" height="10" rx="1"/><rect x="42.03" y="0" width="3.17" height="10" rx="1"/><rect x="46.70" y="0" width="3.17" height="10" rx="1"/><rect x="51.37" y="0" width="3.17" height="10" rx="1"/><rect x="56.04" y="0" width="3.17" height="10" rx="1"/><rect x="60.71" y="0" width="3.17" height="10" rx="1"/><rect x="65.38" y="0" width="3.17" height="10" rx="1"/><rect x="70.05" y="0" width="3.17" height="10" rx="1"/><rect x="74.72" y="0" width="3.17" height="10" rx="1"/><rect x="79.39" y="0" width="3.17" height="10" rx="1"/><rect x="84.06" y="0" width="3.17" height="10" rx="1"/><rect x="88.73" y="0" width="3.17" height="10" rx="1"/><rect x="93.40" y="0" width="3.17" height="10" rx="1"/><rect x="98.07" y="0" width="3.17" height="10" rx="1"/><rect x="102.74" y="0" width="3.17" height="10" rx="1"/><rect x="107.41" y="0" width="3.17" height="10" rx="1"/><rect x="112.08" y="0" width="3.17" height="10" rx="1"/><rect x="116.75" y="0" width="3.17" height="10" rx="1"/><rect x="121.42" y="0" width="3.17" height="10" rx="1"/><rect x="126.09" y="0" width="3.17" height="10" rx="1"/><rect x="130.76" y="0" width="3.17" height="10" rx="1"/><rect x="135.43" y="0" width="3.17" height="10" rx="1"/><rect x="140.10" y="0" width="3.17" height="10" rx="1"/><rect x="144.77" y="0" width="3.17" height="10" rx="1"/><rect x="149.44" y="0" width="3.17" height="10" rx="1"/><rect x="154.11" y="0" width="3.17" height="10" rx="1"/><rect x="158.78" y="0" width="3.17" height="10" rx="1"/><rect x="163.45" y="0" width="3.17" height="10" rx="1"/><rect x="168.12" y="0" width="3.17" height="10" rx="1"/><rect x="172.79" y="0" width="3.17" height="10" rx="1"/><rect x="177.46" y="0" width="3.17" height="10" rx="1"/><rect x="182.13" y="0" width="3.17" height="10" rx="1"/><rect x="186.80" y="0" width="3.17" height="10" rx="1"/><rect x="191.47" y="0" width="3.17" height="10" rx="1"/><rect x="196.14" y="0" width="3.17" height="10" rx="1"/><rect x="200.81" y="0" width="3.17" height="10" rx="1"/><rect x="205.48" y="0" width="3.17" height="10" rx="1"/><rect x="210.15" y="0" width="3.17" height="10" rx="1"/><rect x="214.82" y="0" width="3.17" height="10" rx="1"/><rect x="219.49" y="0" width="3.17" height="10" rx="1"/><rect x="224.16" y="0" width="3.17" height="10" rx="1"/><rect x="228.83" y="0" width="3.17" height="10" rx="1"/></svg>
-            <p>50 denoising steps, embedded guidance at scale 3.5.</p>
-          </div>
-          <div class="meters">
-            <span class="m-lab">All MLPs replaced, latent cosine similarity</span><span class="m-bar dim" style="--v:0.8378"><i></i></span><span class="m-val">0.8378</span>
-            <span class="m-lab">Local replacement model at σ = 1</span><span class="m-bar" style="--v:0.9943"><i></i></span><span class="m-val">0.9943</span>
-            <span class="m-lab">Local replacement model at σ ≈ 0.25</span><span class="m-bar" style="--v:1"><i></i></span><span class="m-val">1.0000</span>
-            <span class="m-lab">Graph against ablation, median rank correlation</span><span class="m-bar" style="--v:0.64"><i></i></span><span class="m-val">0.64</span>
-          </div>
-        </div>
-        <div class="card">
-          <h4>SD3.5-medium</h4>
-          <div class="spec">
-            <svg class="arch" viewBox="0 0 232 21" aria-hidden="true"><rect class="i" x="0" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="0" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="4" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="4" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="8" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="8" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="12" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="12" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="16" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="16" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="20" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="20" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="24" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="24" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="28" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="28" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="32" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="32" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="36" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="36" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="40" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="40" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="44" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="44" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="48" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="48" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="52" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="52" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="56" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="56" y="11" width="3" height="10" rx="0.6"/><rect class="i" x="60" y="0" width="3" height="10" rx="0.6"/><rect class="t" x="60" y="11" width="3" height="10" rx="0.6"/><rect class="o" x="64" y="0" width="3" height="10" rx="0.6"/><rect class="o" x="64" y="11" width="3" height="10" rx="0.6"/><rect class="o" x="68" y="0" width="3" height="10" rx="0.6"/><rect class="o" x="68" y="11" width="3" height="10" rx="0.6"/><rect class="o" x="72" y="0" width="3" height="10" rx="0.6"/><rect class="o" x="72" y="11" width="3" height="10" rx="0.6"/><rect class="o" x="76" y="0" width="3" height="10" rx="0.6"/><rect class="o" x="76" y="11" width="3" height="10" rx="0.6"/><rect class="o" x="80" y="0" width="3" height="10" rx="0.6"/><rect class="o" x="80" y="11" width="3" height="10" rx="0.6"/><rect class="o" x="84" y="0" width="3" height="10" rx="0.6"/><rect class="o" x="84" y="11" width="3" height="10" rx="0.6"/><rect class="o" x="88" y="0" width="3" height="10" rx="0.6"/><rect class="o" x="88" y="11" width="3" height="10" rx="0.6"/><rect class="o" x="92" y="0" width="3" height="10" rx="0.6"/><rect class="o" x="92" y="11" width="3" height="10" rx="0.6"/></svg>
-            <p>24 joint blocks, an image-only second attention in blocks 0–12. Transcoders on blocks 0–15, both streams, 24,576 features each.</p>
-            <svg class="steps" viewBox="0 0 232 10" aria-hidden="true"><rect x="0.00" y="0" width="4.34" height="10" rx="1"/><rect x="5.84" y="0" width="4.34" height="10" rx="1"/><rect x="11.68" y="0" width="4.34" height="10" rx="1"/><rect x="17.51" y="0" width="4.34" height="10" rx="1"/><rect x="23.35" y="0" width="4.34" height="10" rx="1"/><rect x="29.19" y="0" width="4.34" height="10" rx="1"/><rect x="35.03" y="0" width="4.34" height="10" rx="1"/><rect x="40.86" y="0" width="4.34" height="10" rx="1"/><rect x="46.70" y="0" width="4.34" height="10" rx="1"/><rect x="52.54" y="0" width="4.34" height="10" rx="1"/><rect x="58.38" y="0" width="4.34" height="10" rx="1"/><rect x="64.21" y="0" width="4.34" height="10" rx="1"/><rect x="70.05" y="0" width="4.34" height="10" rx="1"/><rect x="75.89" y="0" width="4.34" height="10" rx="1"/><rect x="81.73" y="0" width="4.34" height="10" rx="1"/><rect x="87.56" y="0" width="4.34" height="10" rx="1"/><rect x="93.40" y="0" width="4.34" height="10" rx="1"/><rect x="99.24" y="0" width="4.34" height="10" rx="1"/><rect x="105.08" y="0" width="4.34" height="10" rx="1"/><rect x="110.91" y="0" width="4.34" height="10" rx="1"/><rect x="116.75" y="0" width="4.34" height="10" rx="1"/><rect x="122.59" y="0" width="4.34" height="10" rx="1"/><rect x="128.43" y="0" width="4.34" height="10" rx="1"/><rect x="134.26" y="0" width="4.34" height="10" rx="1"/><rect x="140.10" y="0" width="4.34" height="10" rx="1"/><rect x="145.94" y="0" width="4.34" height="10" rx="1"/><rect x="151.78" y="0" width="4.34" height="10" rx="1"/><rect x="157.61" y="0" width="4.34" height="10" rx="1"/><rect x="163.45" y="0" width="4.34" height="10" rx="1"/><rect x="169.29" y="0" width="4.34" height="10" rx="1"/><rect x="175.12" y="0" width="4.34" height="10" rx="1"/><rect x="180.96" y="0" width="4.34" height="10" rx="1"/><rect x="186.80" y="0" width="4.34" height="10" rx="1"/><rect x="192.64" y="0" width="4.34" height="10" rx="1"/><rect x="198.48" y="0" width="4.34" height="10" rx="1"/><rect x="204.31" y="0" width="4.34" height="10" rx="1"/><rect x="210.15" y="0" width="4.34" height="10" rx="1"/><rect x="215.99" y="0" width="4.34" height="10" rx="1"/><rect x="221.83" y="0" width="4.34" height="10" rx="1"/><rect x="227.66" y="0" width="4.34" height="10" rx="1"/></svg>
-            <p>40 denoising steps, classifier-free guidance at scale 4.5.</p>
-          </div>
-          <div class="meters">
-            <span class="m-lab">All MLPs replaced, latent cosine similarity</span><span class="m-bar dim" style="--v:0.9217"><i></i></span><span class="m-val">0.9217</span>
-            <span class="m-lab">Local replacement model at σ = 1</span><span class="m-bar" style="--v:0.9602"><i></i></span><span class="m-val">0.9602</span>
-            <span class="m-lab">Local replacement model at σ ≈ 0.25</span><span class="m-bar" style="--v:0.9999"><i></i></span><span class="m-val">0.9999</span>
-            <span class="m-lab">Graph against ablation, median rank correlation</span><span class="m-bar" style="--v:0.57"><i></i></span><span class="m-val">0.57</span>
-          </div>
-        </div>
-        <p class="note">A column is a block, colored where it has transcoders. The bar under it is the denoising, one segment per step.</p>
-      </div>
-    </div>
-
-    <div class="ev" id="ev-blind">
-      <h3>The blind evaluation</h3>
-      <p>Ten experiments were labeled blind, 4,099 pairs of a baseline and an intervened image. The annotator saw the prompt, the two images and one question with a closed label set, never the condition, in shuffled order. Five experiments were labeled by three annotators (majority vote, pairwise Cohen's κ of 0.71–0.80 pooled), five by one (marked †). A vision-language model<sup><a href="#ref-qwen">10</a></sup> relabeled all ten as a further rater, and every comparison keeps its direction under its labels.</p>
-      <div class="plate"><div class="card">
-        <div class="tablewrap">
-          <table class="data blind">
-          <thead><tr><th>Experiment</th><th>Grid<small>prompts × seeds × conditions</small></th><th>Measure</th><th>Graph-predicted condition</th><th>Control or comparison</th></tr></thead>
-          <tbody>
-          <tr><td><a href="#phases">Temporal causality</a></td><td>12 × 3 × 2</td><td>cat removed</td><td>steps 0–1: 72.2%</td><td>steps 2–3: 0%</td></tr>
-          <tr class="grp"><td><a href="#concept">Concept and context</a></td><td>16 × 3 × 6</td><td>identity stripped, shape kept</td><td>context: 87.5%</td><td>concept: 27.1%</td></tr>
-          <tr class="grp"><td></td><td></td><td>object replaced or removed</td><td>concept: 45.8%</td><td>context: 6.3%</td></tr>
-          <tr><td></td><td></td><td>recognizable bat left</td><td>both: 2.1%</td><td></td></tr>
-          <tr class="grp"><td><a href="#suppressor">Suppressor</a></td><td>12 × 3 × 4</td><td>cat appears (dog prompts)</td><td>joint: 36.1%</td><td>dog features alone: 2.8%, suppressor alone: 0%</td></tr>
-          <tr><td></td><td></td><td>cat removed (cat prompts)</td><td>cat features: 88.9%</td><td></td></tr>
-          <tr class="grp"><td><a href="#prior">Color prior</a> †</td><td>8 × 30 × 6</td><td>requested color</td><td>graph: 82.1%</td><td>co-activation: 76.7%</td></tr>
-          <tr><td></td><td></td><td>object destroyed</td><td>graph: 13.8%</td><td>co-activation: 21.7%</td></tr>
-          <tr><td><a href="#concept">Polysemy</a></td><td>10 × 3 × 2</td><td>baseball reading</td><td>α = +100: 70%</td><td>α = +30: 33%</td></tr>
-          <tr class="grp"><td><a href="#reflection">Reflections</a> †</td><td>17 × 5 × 3</td><td>surface intact (reflection removed)</td><td>layer 11: 86.4%</td><td>layer 12: 37.5%</td></tr>
-          <tr><td></td><td></td><td>image unchanged</td><td></td><td>control features: 100%</td></tr>
-          <tr class="grp"><td><a href="#space">Spatial composition</a></td><td>16 × 5 × 12</td><td>red object moves right</td><td>pair, α = 10: 85%</td><td>left suppressed, α = 10: 39%</td></tr>
-          <tr class="grp"><td></td><td></td><td>composition unchanged</td><td></td><td>reversed pair: 97.5%, pair at α = 3: 98.8%</td></tr>
-          <tr><td></td><td></td><td>image degraded</td><td></td><td>pair, α = 100: 92.5%</td></tr>
-          <tr><td><a href="#leakage">Color leakage</a> †</td><td>16 × 5 × 2</td><td>blue object turns red</td><td>α = +30: 25%, α = +100: 20%</td><td>surroundings turn red: 62.5% and 65%</td></tr>
-          <tr><td><a href="#counting">Counting</a> †</td><td>16 × 5 × 5</td><td>mean objects (five requested)</td><td>three+ 4.33, four+ 5.49, five+ 6.44, seven+ 8.05</td><td>baseline: 5.31</td></tr>
-          <tr class="grp"><td><a href="#failures">Negation</a> †</td><td>16 × 5 × 4</td><td>cat absent</td><td>emptiness amplified: 12.5%</td><td>no intervention: 8.75%, affirmative prompts: 1.25%</td></tr>
-          <tr><td></td><td></td><td></td><td></td><td>cat supernode suppressed: 100%</td></tr>
-          </tbody>
-          </table>
-        </div>
-      </div></div>
-    </div>
-
-    <div class="ev" id="ev-limits">
-      <h3>Limitations</h3>
-      <ul class="limits">
-        <li><b>What a graph explains.</b> How the preactivation of one transcoder feature is assembled from earlier features, errors and input embeddings, at one position and step, but neither an image nor why the model attends where it does.</li>
-        <li><b>Double-stream MLPs only.</b> MLPs are the only components internal to one stream, which makes the per-stream decomposition well defined. Interventions are judged on the final image, so their effects also pass through blocks 16–18 and the 38 single-stream blocks, whose computation the graphs do not explain.</li>
-        <li><b>An exploratory search.</b> The case-study targets are not an independent sample, each intervention was run at one or two strengths (only the spatial pair was swept), the matched budget compares rules within this dictionary rather than SAE steering methods outside it, and five of the ten blind evaluations report one annotator's labels.</li>
-        <li><b>Three backbones, two analyses.</b> The temporal analysis and the matched-budget comparison were repeated on FLUX.1 [dev] and SD3.5-medium, the other case studies were not. On SD3.5-medium both hold in direction only, and its graphs are the least faithful of the three.</li>
-      </ul>
-    </div>
   </div>
 </section>
 
